@@ -76,7 +76,14 @@ class Shop:
         observability.track("app_opened", customer.id, context(customer))
 
     def view_product(self, customer: Customer, product_id: str) -> Product:
-        return CATALOG[product_id]
+        product = CATALOG[product_id]
+        observability.track("product_viewed", customer.id, {
+            **context(customer),
+            "product_id": product.id,
+            "category": product.category,
+            "price": float(product.price),
+        })
+        return product
 
     def add_to_cart(self, customer: Customer, product_id: str, quantity: int = 1) -> Cart:
         cart = self._cart(customer)
@@ -87,6 +94,13 @@ class Shop:
                 break
         else:
             cart.lines.append(Line(product, quantity))
+        observability.track("product_added",
+                    customer.id, {
+                    **context(customer),
+                    "product_id": product_id,
+                    "quantity": quantity,
+                    "cart_value": float(cart.subtotal)
+                })
         return cart
 
     def start_checkout(self, customer: Customer) -> Cart:
