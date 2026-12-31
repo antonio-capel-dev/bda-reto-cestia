@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from company.provider import PaymentProvider, ProviderError
-from shop import observability
+from shop.observability import create
 from shop.catalog import CATALOG, COUPONS, Product
 
 CENT = Decimal("0.01")
@@ -66,18 +66,19 @@ def context(customer: Customer) -> dict:
 
 
 class Shop:
-    def __init__(self, provider: PaymentProvider | None = None):
+    def __init__(self, provider: PaymentProvider | None = None, observability=None):
         self.provider = provider or PaymentProvider()
+        self.observability = observability or create()
         self.carts: dict[str, Cart] = {}
         self.orders: list[Order] = []
 
     def open_app(self, customer: Customer) -> None:
         self.carts.setdefault(customer.id, Cart())
-        observability.track("app_opened", customer.id, context(customer))
+        self.observability.track("app_opened", customer.id, context(customer))
 
     def view_product(self, customer: Customer, product_id: str) -> Product:
         product = CATALOG[product_id]
-        observability.track("product_viewed", customer.id, {
+        self.observability.track("product_viewed", customer.id, {
             **context(customer),
             "product_id": product.id,
             "category": product.category,
@@ -94,7 +95,7 @@ class Shop:
                 break
         else:
             cart.lines.append(Line(product, quantity))
-        observability.track("product_added",
+        self.observability.track("product_added",
                     customer.id, {
                     **context(customer),
                     "product_id": product_id,
@@ -107,16 +108,35 @@ class Shop:
         cart = self._cart(customer)
         if not cart.lines:
             raise ValueError("The cart is empty.")
+
+        self.observability.track("checkout_started", customer.id, {
+            **context(customer), "cart_value":
+            float(cart.subtotal),
+            "items": cart.items,
+        })
         return cart
 
     def apply_coupon(self, customer: Customer, code: str) -> Decimal | None:
         """Give the discount, or None if the coupon is not valid."""
         cart = self._cart(customer)
-        try:
-            coupon = COUPONS[code]
+        try:   
+            coupon = COUPONS.get(code.strip().upper())
+            if coupon is None:
+                self.observability.track("coupon_rejected", customer.id, {**context(customer), "code": code})
+                return None
             cart.discount = (cart.subtotal * coupon.percent / 100).quantize(CENT)
+            self.observability.track("coupon_applied", customer.id, {
+                **context(customer), "code":
+                coupon.code, "discount":
+                float(cart.discount),
+            })
             return cart.discount
-        except Exception:
+        except Exception as error:
+            self.observability.capture_error(error, customer.id, context(customer))
+            self.observability.track("coupon_rejected", customer.id, {
+                **context(customer),
+                "code": code,
+            })
             return None
 
     def pay(self, customer: Customer, method: str, card_number: str | None = None) -> Order:
@@ -124,10 +144,21 @@ class Shop:
         try:
             self.provider.charge(customer.id, cart.total, method, card_number)
         except ProviderError as error:
+            self.observability.track("payment_failed", customer.id, {
+                **context(customer),
+                "method": method,
+                "reason": error.reason,
+            })
             raise PaymentFailed(error.reason) from error
         order = Order(len(self.orders) + 1, customer.id, cart.total, method)
         self.orders.append(order)
         self.carts[customer.id] = Cart()
+        self.observability.track("payment_succeeded",
+        customer.id, {
+            **context(customer),
+            "method": method,
+            "amount": float(order.amount)
+        })
         return order
 
     def _cart(self, customer: Customer) -> Cart:
