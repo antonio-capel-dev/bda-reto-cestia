@@ -1,6 +1,6 @@
 # Cestia · «No vemos a nuestros clientes»
 
-🇬🇧 [English version](README.md)
+🇬🇧 [English version](docs/ENUNCIADO.md)
 
 Es lunes por la mañana. Acabas de entrar como **ingeniero/a de datos** en **Cestia**, un supermercado online (apps de iOS y Android y web). La semana pasada bajaron los pedidos. Dirección te recibe con una frase:
 
@@ -10,7 +10,7 @@ La tienda no tiene **ninguna observabilidad**: ni eventos, ni métricas, y los e
 
 ⏱ **Duración:** 80–100 min · 👤 individual o en parejas · 🐍 Python
 
-> El enunciado completo está en inglés en el [README](README.md) (inglés técnico simplificado). Esta guía resume cada reto en castellano.
+> El enunciado completo está en inglés en el [README](docs/ENUNCIADO.md) (inglés técnico simplificado). Esta guía resume cada reto en castellano.
 
 ---
 
@@ -91,7 +91,7 @@ Al terminar, cambiar de proveedor es **una línea en `.env`**: `OBSERVABILITY_SE
 
 Para el cierre: ¿qué ficheros cambiaste para añadir el segundo servicio y cuáles no? Los tests le pasan a la tienda una grabadora que no hereda de `Observability`: ¿por qué funciona? Durante una migración se suele enviar a los dos servicios a la vez unas semanas: ¿cómo lo harías con tu diseño sin tocar la tienda?
 
-Si te pierdes, el [README](README.md#extra-challenge--change-of-provider-30-min) tiene dos pistas: el diagrama del diseño (inversión de dependencias, adaptador, abierto/cerrado) y un ejemplo completo con un servicio de prueba que escribe en la terminal (`ConsoleObservability`), que puedes usar de modelo.
+Si te pierdes, el [README](docs/ENUNCIADO.md#extra-challenge--change-of-provider-30-min) tiene dos pistas: el diagrama del diseño (inversión de dependencias, adaptador, abierto/cerrado) y un ejemplo completo con un servicio de prueba que escribe en la terminal (`ConsoleObservability`), que puedes usar de modelo.
 
 ---
 
